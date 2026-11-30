@@ -1,5 +1,5 @@
 // オフラインでも開けるようにするための仕組み。サイトを更新したら VERSION を変える
-const VERSION = 'yujilab-v2';
+const VERSION = 'yujilab-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'study.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
