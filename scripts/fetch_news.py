@@ -38,17 +38,17 @@ FEEDS = [
     ("NHK", "https://www3.nhk.or.jp/rss/news/cat5.xml", "economy", False, "ja"),
     ("NHK", "https://www3.nhk.or.jp/rss/news/cat6.xml", "world", False, "ja"),
     ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/top-picks.xml", None, True, "ja"),
-    ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/domestic.xml", "society", False, "ja"),
+    ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/domestic.xml", "~society", False, "ja"),
     ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/world.xml", "world", False, "ja"),
     ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/business.xml", "economy", False, "ja"),
     ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/it.xml", "science", False, "ja"),
     ("Yahoo!トピックス", "https://news.yahoo.co.jp/rss/topics/science.xml", "science", False, "ja"),
     ("Google ニュース", f"https://news.google.com/rss?{GN_JA}", None, True, "ja"),
-    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/NATION?{GN_JA}", "society", False, "ja"),
-    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/WORLD?{GN_JA}", "world", False, "ja"),
-    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/BUSINESS?{GN_JA}", "economy", False, "ja"),
-    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/SCIENCE?{GN_JA}", "science", False, "ja"),
-    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?{GN_JA}", "science", False, "ja"),
+    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/NATION?{GN_JA}", "~society", False, "ja"),
+    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/WORLD?{GN_JA}", "~world", False, "ja"),
+    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/BUSINESS?{GN_JA}", "~economy", False, "ja"),
+    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/SCIENCE?{GN_JA}", "~science", False, "ja"),
+    ("Google ニュース", f"https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?{GN_JA}", "~science", False, "ja"),
     # 英語（国際ニュース）
     ("BBC", "https://feeds.bbci.co.uk/news/world/rss.xml", "english", False, "en"),
     ("BBC", "https://feeds.bbci.co.uk/news/business/rss.xml", "english", False, "en"),
@@ -128,7 +128,27 @@ def classify(title, lang):
         n = sum(1 for w in words if w in title)
         if n > best_n:
             best, best_n = cat, n
-    return best or "society"
+    return best
+
+
+# 教養ニュースとしては扱わない芸能・スポーツ（「重要」に混ざらないよう除外）
+ENT_WORDS = ["M-1", "芸人", "映画", "ドラマ", "アニメ", "歌手", "アイドル", "俳優", "女優", "Netflix", "ヱヴァ", "エヴァ",
+             "紅白", "大相撲", "横綱", "大関", "関脇", "野球", "サッカー", "ゴルフ", "テニス", "選手", "監督", "優勝", "移籍",
+             "Jリーグ", "NBA", "MLB", "大谷", "W杯", "フィギュア", "競馬", "ラグビー", "バスケ", "引退", "結婚", "熱愛",
+             "ライブ", "コンサート", "主演", "芸能", "タレント", "YouTuber", "SNSで話題", "ネット騒然", "の声"]
+ENT_PUBS = ["日刊スポーツ", "スポニチ", "サンケイスポーツ", "サンスポ", "デイリースポーツ", "スポーツ報知", "中日スポーツ",
+            "東スポ", "オリコン", "モデルプレス", "ORICON", "シネマトゥデイ", "映画.com", "Number", "Full-Count", "サッカーキング",
+            "日刊スポ", "女性自身", "週刊女性", "スポーツニッポン", "ENCOUNT", "THE ANSWER"]
+ENT_EN = ["premier league", "football", "nfl", "nba", "celebrity", "box office", "oscars", "grammy"]
+
+
+def is_ent(title, publisher, lang):
+    if lang == "en":
+        low = title.lower()
+        return any(w in low for w in ENT_EN)
+    if any(p in (publisher or "") or p in title for p in ENT_PUBS):
+        return True
+    return any(w in title for w in ENT_WORDS)
 
 
 def is_law(title, lang):
@@ -158,6 +178,10 @@ def fetch(feed):
         if src and src.get("title"):
             publisher = norm(src.get("title"))
         title = strip_publisher(title, publisher if publisher != name else None)
+        if name == "Yahoo!トピックス":
+            m = re.search(r"[（(]([^()（）]{2,20})[)）]$", title)
+            if m:
+                publisher, title = m.group(1), title[: m.start()].strip()
         t = None
         for key in ("published_parsed", "updated_parsed"):
             if e.get(key):
@@ -198,25 +222,44 @@ def build(raw, now):
     out = []
     for c in clusters:
         ms = c["members"]
-        publishers = []
-        for m in ms:
-            for p in [m["publisher"]] + m["related"]:
-                if p and p not in publishers and p not in ("Google ニュース", "Google News"):
-                    publishers.append(p)
-        feeds_top = {m["feed"] for m in ms if m["top"]}
-        cats = [m["cat"] for m in ms if m["cat"]]
         lead = sorted(ms, key=lambda m: (m["feed"] in ("Google ニュース", "Google News"), m["feed"] == "Yahoo!トピックス", -m["time"]))[0]
-        if cats:
-            cat = max(set(cats), key=cats.count)
-        else:
-            cat = classify(lead["title"], lead["lang"])
+        if any(is_ent(m["title"], m["publisher"], m["lang"]) for m in ms) and not any(
+            m["feed"] == "NHK" and m["cat"] for m in ms
+        ):
+            continue
+        direct = []
+        for m in ms:
+            if m["publisher"] not in direct and m["publisher"] not in ("Google ニュース", "Google News", "Yahoo!トピックス"):
+                direct.append(m["publisher"])
+        publishers = list(direct)
+        for m in ms:
+            for p in m["related"]:
+                if p and p not in publishers:
+                    publishers.append(p)
+        editorial = {m["feed"] for m in ms if m["top"]}
+        houses = {m["feed"] for m in ms}
+
+        # カテゴリ：NHK・Yahoo の部門分けを最優先、次にキーワード、最後に Google の大まかな部門
         if c["lang"] == "en":
             cat = "english"
+        else:
+            strong = [m["cat"] for m in ms if m["cat"] and not m["cat"].startswith("~")]
+            nhk = [m["cat"] for m in ms if m["feed"] == "NHK" and m["cat"]]
+            weak = [m["cat"][1:] for m in ms if m["cat"] and m["cat"].startswith("~")]
+            pick = nhk or strong
+            if pick:
+                cat = max(set(pick), key=pick.count)
+            else:
+                cat = classify(lead["title"], "ja") or (max(set(weak), key=weak.count) if weak else "society")
+
         newest = max(m["time"] for m in ms)
         first = min(m["time"] for m in ms)
         age_h = (now - newest) / 3600
-        n_pub = max(1, len(publishers))
-        raw_score = 2.0 * math.log2(1 + n_pub) * 2 + 3.0 * len(feeds_top) + 0.5 * len({m["feed"] for m in ms})
+        extra = max(0, len(publishers) - len(direct))
+        raw_score = (4.0 * len(editorial)                    # 各社の編集部が「主要」に選んだ数
+                     + 2.0 * (len(houses) - 1)               # NHK・Yahoo・Google など複数の窓口に出ているか
+                     + 1.5 * math.log2(1 + len(direct))      # 自分で集めた中での報道社数
+                     + 0.7 * math.log2(1 + extra))           # Google が示す関連報道の数
         score = raw_score * (0.5 ** (age_h / 20))
         all_cats = [cat]
         if any(is_law(m["title"], m["lang"]) for m in ms):
@@ -233,8 +276,8 @@ def build(raw, now):
             "source": lead["publisher"],
             "links": links[:8],
             "publishers": publishers[:12],
-            "n_sources": n_pub,
-            "editorial": sorted(feeds_top),
+            "n_sources": max(1, len(publishers)),
+            "editorial": sorted(editorial),
             "time": newest,
             "first_seen": first,
             "score": round(score, 2),
@@ -243,13 +286,16 @@ def build(raw, now):
         })
 
     out.sort(key=lambda x: -x["score"])
-    # 星（3段階）は全体の分布から決める
-    scores = sorted((x["score"] for x in out if x["lang"] == "ja"), reverse=True)
-    def cut(q):
-        return scores[min(len(scores) - 1, int(len(scores) * q))] if scores else 0
-    s3, s2 = cut(0.08), cut(0.3)
-    for x in out:
-        x["stars"] = 3 if x["score"] >= s3 else 2 if x["score"] >= s2 else 1
+    # 星（3段階）は言語ごとの分布から決める：上位1割が★3、上位35%までが★2
+    for lang in ("ja", "en"):
+        scores = sorted((x["score"] for x in out if x["lang"] == lang), reverse=True)
+        if not scores:
+            continue
+        s3 = scores[min(len(scores) - 1, int(len(scores) * 0.10))]
+        s2 = scores[min(len(scores) - 1, int(len(scores) * 0.35))]
+        for x in out:
+            if x["lang"] == lang:
+                x["stars"] = 3 if x["score"] >= s3 else 2 if x["score"] >= s2 else 1
     for i, x in enumerate(out):
         x["id"] = f"n{i}"
     return out
