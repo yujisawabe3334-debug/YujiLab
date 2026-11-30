@@ -286,6 +286,11 @@ def main():
     with open(OUT, "w", encoding="utf-8") as fp:
         json.dump(data, fp, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {len(items)} stories to {OUT}", file=sys.stderr)
+    for c in CATEGORIES:  # 確認用：各カテゴリの上位をログに出す
+        sel = [x for x in items if (x["lang"] == "ja" if c["id"] == "top" else c["id"] in x["cats"])][:6]
+        print(f"[{c['name']}]", file=sys.stderr)
+        for x in sel:
+            print(f"  {'*' * x['stars']:<3} {x['score']:5.1f} {x['n_sources']:2d}社 {x['title'][:50]}", file=sys.stderr)
     if not items:
         sys.exit("no news fetched")
 
