@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YujiLab</title>
+<meta name="description" content="ニュースとメモで教養を高める、隙間時間の勉強アプリ">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="YujiLab">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- ニュース -->
+  <section class="view" id="view-news" data-tab="news">
+    <header class="top">
+      <div class="title-row">
+        <h1>ニュース</h1>
+        <button class="icon-btn" id="news-reload" aria-label="更新">
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+        </button>
+      </div>
+      <p class="sub" id="news-updated">読み込み中…</p>
+      <nav class="chips" id="news-cats"></nav>
+    </header>
+    <div class="list" id="news-list"></div>
+    <p class="foot">見出しとリンクのみ表示しています。記事は各報道機関のサイトでお読みください。</p>
+  </section>
+
+  <!-- メモ -->
+  <section class="view" id="view-memo" data-tab="memo" hidden>
+    <header class="top">
+      <div class="title-row">
+        <h1>メモ</h1>
+        <button class="icon-btn" id="memo-settings" aria-label="バックアップ">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        </button>
+      </div>
+      <form id="memo-form" class="add" autocomplete="off">
+        <input id="memo-input" type="text" placeholder="知らなかった言葉・概念を入力" enterkeyhint="done">
+        <button type="submit">追加</button>
+      </form>
+      <div class="seg" role="tablist">
+        <button class="on" data-seg="list">一覧</button>
+        <button data-seg="review">復習 <span class="badge" id="due-badge" hidden></span></button>
+      </div>
+    </header>
+
+    <div id="memo-list-wrap">
+      <div class="sortbar">
+        <select id="memo-sort" aria-label="並び替え">
+          <option value="importance">重要度順</option>
+          <option value="new">新しい順</option>
+          <option value="due">復習が近い順</option>
+        </select>
+        <span class="sub" id="memo-count"></span>
+      </div>
+      <div class="list" id="memo-list"></div>
+    </div>
+
+    <div id="review-wrap" hidden>
+      <div id="review-card"></div>
+    </div>
+  </section>
+
+  <nav class="tabbar">
+    <button data-tab="news" class="on">
+      <svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg>
+      <span>ニュース</span>
+    </button>
+    <button data-tab="memo">
+      <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/></svg>
+      <span>メモ</span>
+    </button>
+  </nav>
+</div>
+
+<!-- 詳細シート -->
+<div class="sheet-bg" id="sheet-bg" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
