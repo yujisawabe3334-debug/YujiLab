@@ -37,6 +37,7 @@ function showTab(name) {
   try { localStorage.setItem('yujilab.tab', name); } catch {}
   window.scrollTo(0, 0);
   if (name === 'memo') renderMemo();
+  if (name === 'study' && window.Study) window.Study.render();
 }
 $$('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 

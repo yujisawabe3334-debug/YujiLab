@@ -1,0 +1,5 @@
+{
+  "decks": [
+    { "id": "demo-law", "file": "demo-law.json", "demo": true }
+  ]
+}
