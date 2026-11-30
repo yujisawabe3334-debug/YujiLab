@@ -27,11 +27,34 @@
     decks = (await r.json()).decks || [];
     return decks;
   }
-  async function loadDeck(id) {
+  /* ───── 鍵付きの教材（パスワードは端末に一度だけ保存） ───── */
+  const PASS = 'yujilab.pass';
+  const getPass = () => { try { return localStorage.getItem(PASS); } catch { return null; } };
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function decrypt(obj, pass) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64(obj.salt), iterations: obj.iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+    );
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(obj.iv) }, key, b64(obj.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  const raw = {};
+  async function loadDeck(id, tryPass) {
     if (deckCache[id]) return deckCache[id];
     const meta = decks.find((d) => d.id === id);
-    const r = await fetch(`data/study/${meta.file}?t=${Date.now()}`, { cache: 'no-store' });
-    const d = await r.json();
+    if (!raw[id]) {
+      const r = await fetch(`data/study/${meta.file}?t=${Date.now()}`, { cache: 'no-store' });
+      raw[id] = await r.json();
+    }
+    let d = raw[id];
+    if (d.enc) {
+      const pass = tryPass || getPass();
+      if (!pass) throw { locked: true };
+      try { d = await decrypt(d, pass); } catch { throw { locked: true, wrong: !!tryPass }; }
+      if (tryPass) try { localStorage.setItem(PASS, tryPass); } catch {}
+    }
     d.id = id;
     d.questions.forEach((q) => (q.key = `${id}:${q.id}`));
     deckCache[id] = d;
@@ -60,7 +83,17 @@
     const cards = [];
     for (const m of list) {
       let d;
-      try { d = await loadDeck(m.id); } catch { continue; }
+      try { d = await loadDeck(m.id); } catch (e) {
+        if (e && e.locked) cards.push(`<div class="deck">
+          <div class="deck-h"><h3>🔒 ${esc(m.label || '鍵付きの教材')}</h3></div>
+          <p class="help">パスワードを一度入れると、このiPhoneでは次から自動で開きます。</p>
+          <form class="add" data-unlock="${m.id}" autocomplete="off">
+            <input type="password" placeholder="パスワード" autocomplete="current-password">
+            <button type="submit">開く</button>
+          </form>
+        </div>`);
+        continue;
+      }
       const s = deckStats(d);
       const topics = [...new Set(d.questions.map((q) => q.topic).filter(Boolean))];
       cards.push(`<div class="deck">
@@ -76,6 +109,24 @@
     }
     body.innerHTML = `<div class="list">${cards.join('') || '<div class="empty">まだ教材がありません。</div>'}
       <p class="foot">解く → 解説を読む、をくり返して覚えるための問題です。2回連続で正解すると「習得」になります。</p></div>`;
+    $$('[data-unlock]', body).forEach((f) =>
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = $('input', f);
+        const btn = $('button', f);
+        btn.disabled = true;
+        btn.textContent = '確認中…';
+        try {
+          await loadDeck(f.dataset.unlock, input.value);
+          renderHome();
+        } catch {
+          btn.disabled = false;
+          btn.textContent = '開く';
+          input.value = '';
+          input.placeholder = 'パスワードが違います';
+        }
+      })
+    );
     $$('[data-start]', body).forEach((b) => b.addEventListener('click', () => start(b.dataset.start)));
     $$('[data-topic]', body).forEach((s) => s.addEventListener('change', () => s.value && start(s.dataset.topic, s.value)));
   }

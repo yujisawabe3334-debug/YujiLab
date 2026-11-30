@@ -20,3 +20,9 @@ iPhoneのホーム画面に置いて使う、教養と隙間時間の勉強の�
 - カテゴリ：同ファイルの `CATEGORIES` と `KEYWORDS`
 - メモの重要度の基準：`site/app.js` の `tierOf`
 - 新しいセクション：`site/index.html` に `<section class="view" data-tab="...">` とタブボタンを追加
+
+## 勉強タブの教材（鍵付き）
+- 教材の元データ（暗号化前）は `private/` に置き、Git には入れない。
+- `DECK_PASSWORD=... python scripts/encrypt_deck.py private/xxx.json site/data/study/xxx.enc.json` で暗号化し、
+  `site/data/study/index.json` に `{"id": "...", "file": "xxx.enc.json", "label": "鍵付きの教材"}` を追加する。
+- iPhoneでは最初に一度パスワードを入れると、以後は端末に保存されて自動で開く。
