@@ -54,7 +54,6 @@ FEEDS = [
     ("BBC", "https://feeds.bbci.co.uk/news/business/rss.xml", "english", False, "en"),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "english", False, "en"),
     ("The Guardian", "https://www.theguardian.com/world/rss", "english", False, "en"),
-    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "english", False, "en"),
     ("Google News", f"https://news.google.com/rss/headlines/section/topic/WORLD?{GN_EN}", "english", True, "en"),
 ]
 
