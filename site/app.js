@@ -84,7 +84,7 @@ function renderNews() {
 
   let items = d.items || [];
   if (news.cat === 'top') items = items.filter((x) => x.lang === 'ja');
-  else items = items.filter((x) => x.cats.includes(news.cat));
+  else items = items.filter((x) => x.cats.includes(news.cat)).sort((a, b) => b.stars - a.stars || b.score - a.score);
   items = items.slice(0, 40);
 
   if (!items.length) {

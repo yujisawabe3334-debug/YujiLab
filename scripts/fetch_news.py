@@ -114,6 +114,14 @@ def tokens(title, lang):
     return {t[i:i + 2] for i in range(len(t) - 1)}
 
 
+def keyterms(title, lang):
+    """固有名詞や数字（壱番屋・710億 など）を拾う。見出しの言い回しが違っても同じ話題をまとめるため"""
+    if lang == "en":
+        return {w for w in re.findall(r"[A-Z][a-z]{2,}|\d[\d,.]*", title) if w.lower() not in ("the", "this")}
+    t = norm(title)
+    return set(re.findall(r"[\u30A0-\u30FF]{3,}|[\u4E00-\u9FFF]{2,}|[A-Za-z]{3,}|\d+(?:\.\d+)?[億万兆]?", t))
+
+
 def jaccard(a, b):
     if not a or not b:
         return 0.0
@@ -135,7 +143,7 @@ def classify(title, lang):
 ENT_WORDS = ["M-1", "芸人", "映画", "ドラマ", "アニメ", "歌手", "アイドル", "俳優", "女優", "Netflix", "ヱヴァ", "エヴァ",
              "紅白", "大相撲", "横綱", "大関", "関脇", "野球", "サッカー", "ゴルフ", "テニス", "選手", "監督", "優勝", "移籍",
              "Jリーグ", "NBA", "MLB", "大谷", "W杯", "フィギュア", "競馬", "ラグビー", "バスケ", "引退", "結婚", "熱愛",
-             "ライブ", "コンサート", "主演", "芸能", "タレント", "YouTuber", "SNSで話題", "ネット騒然", "の声"]
+             "ライブ", "コンサート", "主演", "ONE PIECE", "漫画", "声優", "芸能", "タレント", "YouTuber", "SNSで話題", "ネット騒然", "の声"]
 ENT_PUBS = ["日刊スポーツ", "スポニチ", "サンケイスポーツ", "サンスポ", "デイリースポーツ", "スポーツ報知", "中日スポーツ",
             "東スポ", "オリコン", "モデルプレス", "ORICON", "シネマトゥデイ", "映画.com", "Number", "Full-Count", "サッカーキング",
             "日刊スポ", "女性自身", "週刊女性", "スポーツニッポン", "ENCOUNT", "THE ANSWER"]
@@ -203,6 +211,7 @@ def build(raw, now):
         if r["time"] is None or r["time"] > now:
             r["time"] = now
         r["tok"] = tokens(r["title"], r["lang"])
+        r["key"] = keyterms(r["title"], r["lang"])
 
     clusters = []
     for r in sorted(raw, key=lambda x: (not x["top"], -x["time"])):
@@ -211,7 +220,13 @@ def build(raw, now):
         for c in clusters:
             if c["lang"] != r["lang"]:
                 continue
-            s = max(jaccard(r["tok"], m["tok"]) for m in c["members"][:6])
+            s = 0.0
+            for m in c["members"][:6]:
+                j = jaccard(r["tok"], m["tok"])
+                k = len(r["key"] & m["key"])
+                if k >= 3 or (k >= 2 and j >= 0.2):
+                    j = max(j, th)
+                s = max(s, j)
             if s > best_s:
                 best, best_s = c, s
         if best is not None and best_s >= th:
@@ -260,7 +275,7 @@ def build(raw, now):
                      + 2.0 * (len(houses) - 1)               # NHK・Yahoo・Google など複数の窓口に出ているか
                      + 1.5 * math.log2(1 + len(direct))      # 自分で集めた中での報道社数
                      + 0.7 * math.log2(1 + extra))           # Google が示す関連報道の数
-        score = raw_score * (0.5 ** (age_h / 20))
+        score = raw_score * (0.5 ** (age_h / 30))  # 30時間で半分になる
         all_cats = [cat]
         if any(is_law(m["title"], m["lang"]) for m in ms):
             all_cats.append("law")
